@@ -1,8 +1,14 @@
-"""One-Star Earth: An Alien's Verdict — make.fun entry.
+"""One-Star Earth: An Alien's Verdict -- make.fun entry writer.
 
-Writes the entry text (a disappointed alien tourist's one-star review
-of planet Earth) to /output/entry.txt.
+Writes the competition entry (an alien's one-star review of Earth) to
+/output/entry.txt as plain UTF-8 bytes with no trailing newline, after
+checking it against the entry gate: non-empty, no surrounding
+whitespace, no newlines, at most 250 characters, exactly two
+sentence-ending periods, and 121 bytes when UTF-8 encoded.
 """
+
+import os
+import stat
 
 ENTRY = "Arrived for the beaches, stayed in a queue. One star: the locals charge rent for the view and call the traffic 'culture'."
 
@@ -10,34 +16,30 @@ OUTPUT_PATH = "/output/entry.txt"
 
 
 def main() -> None:
-    text = ENTRY
+    # Entry gate checks.
+    assert ENTRY, "entry must not be empty"
+    assert ENTRY.strip(), "entry must not be only whitespace"
+    assert ENTRY.strip() == ENTRY, "entry must have no leading/trailing whitespace"
+    assert "\n" not in ENTRY and "\r" not in ENTRY, "entry must contain no newline"
+    assert len(ENTRY) <= 250, "entry must be at most 250 characters"
+    assert ENTRY.count(".") == 2, "entry must contain exactly two sentence-ending periods"
 
-    # Gate checks: 1-250 chars, not only whitespace, no leading/trailing
-    # whitespace, no newline.
-    assert text, "entry text must not be empty"
-    assert text.strip(), "entry text must not be only whitespace"
-    assert text == text.strip(), "entry text must not have leading/trailing whitespace"
-    assert "\n" not in text, "entry text must not contain a newline"
-    assert len(text) <= 250, f"entry text too long: {len(text)} chars (max 250)"
+    data = ENTRY.encode("utf-8")
+    assert len(data) == 121, "entry must be 121 bytes when UTF-8 encoded"
 
-    import os
-
-    os.makedirs("/output", exist_ok=True)
-
-    data = text.encode("utf-8")
+    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
     with open(OUTPUT_PATH, "wb") as f:
         f.write(data)
-
     os.chmod(OUTPUT_PATH, 0o644)
 
-    # Verify byte-for-byte round trip and file mode.
+    # Read back and verify byte-for-byte identical, with mode 0644.
     with open(OUTPUT_PATH, "rb") as f:
-        read_back = f.read()
-    assert read_back == data, "read-back content differs from entry text"
-    mode = os.stat(OUTPUT_PATH).st_mode & 0o777
-    assert mode == 0o644, f"unexpected file mode: {oct(mode)}"
+        back = f.read()
+    assert back == data, "written file differs from entry text"
+    mode = stat.S_IMODE(os.stat(OUTPUT_PATH).st_mode)
+    assert mode == 0o644, f"expected mode 0644, got {oct(mode)}"
 
-    print(f"Wrote {OUTPUT_PATH} ({len(text)} chars): {text}")
+    print(f"Wrote {OUTPUT_PATH} ({len(ENTRY)} chars): {ENTRY}")
 
 
 if __name__ == "__main__":
